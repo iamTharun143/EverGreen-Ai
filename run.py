@@ -14,10 +14,11 @@ encrypted = Path("/app/model-package.enc").read_bytes()
 release = Path(mkdtemp(prefix="freshflow-model-"))
 members = ("ai/model.py", "ai/service.py", "models/model-lock.json", "models/winner.pt")
 with ZipFile(BytesIO(AESGCM(key).decrypt(encrypted[:12], encrypted[12:], None))) as archive:
+    archive_members = {name.replace("\\", "/"): name for name in archive.namelist()}
     for member in members:
         target = release / member
         target.parent.mkdir(exist_ok=True)
-        target.write_bytes(archive.read(f"fastapi-mobilenet-v3/{member}"))
+        target.write_bytes(archive.read(archive_members[f"fastapi-mobilenet-v3/{member}"]))
 
 os.environ["FRESHFLOW_MODEL_LOCK"] = str(release / "models/model-lock.json")
 port = os.environ.get("PORT", "10000")
