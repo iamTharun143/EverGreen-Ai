@@ -15,12 +15,14 @@ const root = fileURLToPath(new URL('./public/', import.meta.url));
 const supabase = env.SUPABASE_URL?.replace(/\/$/, '');
 const frontend = env.FRONTEND_ORIGIN ? new URL(env.FRONTEND_ORIGIN).origin : null;
 const model = (env.FRESHFLOW_MODEL_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const modelTimeout = Number(env.FRESHFLOW_MODEL_TIMEOUT_MS || 12000);
+const photoProxyKey = env.FRESHFLOW_PHOTO_PROXY_KEY;
 const photoKey = /^[a-f0-9-]{36}\.(?:jpeg|png|webp)$/;
 const bucket = 'freshflow-inspections';
 const disk = env.FRESHFLOW_PHOTO_DIR ? pathToFileURL(resolve(env.FRESHFLOW_PHOTO_DIR) + sep) : new URL('./data/private/', import.meta.url);
 const mime = new Map([['image/jpeg', 'jpeg'], ['image/png', 'png'], ['image/webp', 'webp']]);
 const catalogModel = new Set('apple banana carrot cucumber guava mango orange papaya potato tomato'.split(' '));
-if (!local && (!supabase || !env.SUPABASE_PUBLISHABLE_KEY || !env.SUPABASE_STORAGE_KEY || !env.FRESHFLOW_MODEL_KEY ||
+if (!local && (!supabase || !env.SUPABASE_PUBLISHABLE_KEY || (!env.SUPABASE_STORAGE_KEY && !photoProxyKey) || !env.FRESHFLOW_MODEL_KEY ||
   !frontend || !env.FRONTEND_URL || storage !== 'postgres')) {
   throw new Error('Configure Supabase, the database, the frontend URL and the model service before starting the retail API');
 }
@@ -90,11 +92,15 @@ async function storedPhoto(key, method, image) {
   const type = `image/${key.split('.').at(-1)}`;
   if (!local) {
     const secret = env.SUPABASE_STORAGE_KEY;
-    const headers = { apikey: secret };
-    if (secret.startsWith('eyJ')) headers.Authorization = `Bearer ${secret}`;
+    const headers = secret ? { apikey: secret } : {
+      apikey: env.SUPABASE_PUBLISHABLE_KEY, 'X-FreshFlow-Photo-Key': photoProxyKey,
+    };
+    if (secret?.startsWith('eyJ')) headers.Authorization = `Bearer ${secret}`;
     if (image) headers['Content-Type'] = type;
     const endpoint = image ? 'object' : 'object/authenticated';
-    const response = await fetch(`${supabase}/storage/v1/${endpoint}/${bucket}/${key}`, {
+    const url = secret ? `${supabase}/storage/v1/${endpoint}/${bucket}/${key}` :
+      `${supabase}/functions/v1/freshflow-photo-store/${key}`;
+    const response = await fetch(url, {
       method, headers, body: image, signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) throw new RetailError(method === 'POST' ? 'photo_storage_error' : 'record_missing', method === 'POST' ? 502 : 404);
@@ -136,7 +142,7 @@ app.post('/api/assess/:produce', rawImage, async (req, res) => {
   let response;
   try {
     response = await fetch(`${model}/assess`, { method: 'POST', body: form,
-      headers: { 'X-Freshflow-Key': env.FRESHFLOW_MODEL_KEY || '' }, signal: AbortSignal.timeout(12000) });
+      headers: { 'X-Freshflow-Key': env.FRESHFLOW_MODEL_KEY || '' }, signal: AbortSignal.timeout(modelTimeout) });
   } catch {
     return res.json(manual('model_unavailable'));
   }

@@ -9,7 +9,9 @@ const $ = selector => document.querySelector(selector);
 const main = $('#main');
 const modal = $('#dialog');
 const sessionKey = 'freshflow-session';
+const setupKey = 'freshflow-password-setup';
 let auth = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
+let setupToken = new URLSearchParams(location.hash.slice(1)).get('setup');
 let lang = localStorage.getItem('freshflow-lang') === 'ta' ? 'ta' : 'en';
 let config, state, assessment, image, imageUrl, sample = false, pendingConfirmation, toastTimer;
 let inspectionVersion = 0;
@@ -63,7 +65,10 @@ const hidden = (name, value) => `<input type="hidden" name="${name}" value="${es
 function saveSession(value) {
   auth = value;
   if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value));
-  else sessionStorage.removeItem(sessionKey);
+  else {
+    sessionStorage.removeItem(sessionKey);
+    sessionStorage.removeItem(setupKey);
+  }
 }
 
 async function getToken() {
@@ -105,6 +110,17 @@ async function authenticate(grantType, credentials) {
     throw new Error(grantType === 'password' ? 'invalid_login' : 'sign_in_required');
   }
   saveSession(await response.json());
+}
+
+async function acceptInvitation(token) {
+  const response = await fetch(`${config.supabase}/auth/v1/verify`, {
+    method: 'POST',
+    headers: { apikey: config.publishableKey, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'invite', token_hash: token }),
+  });
+  if (!response.ok) throw new Error('invite_expired');
+  saveSession(await response.json());
+  sessionStorage.setItem(setupKey, '1');
 }
 
 function layout() {
@@ -227,6 +243,11 @@ function feedback() {
 
 function render() {
   layout();
+  if (config && auth && sessionStorage.getItem(setupKey)) {
+    main.innerHTML = `<section class="panel sign-in"><h1>${t('setPassword')}</h1>${form('setPassword',
+      input('password', 'password', 'type="password" autocomplete="new-password" minlength="12" required'), 'setPassword')}</section>`;
+    return;
+  }
   if (!config || !state) {
     main.innerHTML = config && !config.local && !auth ? `<section class="panel sign-in"><h1>${t('signIn')}</h1>${form('signIn',
       input('email', 'email', 'type="email" autocomplete="username" required') +
@@ -459,6 +480,19 @@ document.addEventListener('submit', async event => {
       await load(true);
       return;
     }
+    if (action === 'setPassword') {
+      const token = await getToken();
+      if (!token) throw new Error('sign_in_required');
+      const response = await fetch(`${config.supabase}/auth/v1/user`, {
+        method: 'PUT',
+        headers: { apikey: config.publishableKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: data.password }),
+      });
+      if (!response.ok) throw new Error('password_setup_failed');
+      sessionStorage.removeItem(setupKey);
+      await load(true);
+      return;
+    }
     if (action === 'cart') {
       const batch = batchFor(data.batch);
       const quantity = Number(data.quantity);
@@ -537,7 +571,14 @@ window.addEventListener('hashchange', () => { toggleMenu(false); render(); main.
 async function load(propagate = false) {
   try {
     config = await request('/api/config');
-    if (config.local || auth) state = await request('/api/shop');
+    if (!config.local && setupToken) {
+      const token = setupToken;
+      setupToken = null;
+      history.replaceState(history.state, '', location.pathname + location.search);
+      await acceptInvitation(token);
+      state = null;
+    }
+    if (config.local || (auth && !sessionStorage.getItem(setupKey))) state = await request('/api/shop');
   } catch (error) {
     if (error.message === 'sign_in_required' || error.message === 'staff_required') saveSession(null);
     if (propagate) throw error;
