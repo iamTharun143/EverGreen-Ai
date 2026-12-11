@@ -149,3 +149,38 @@ test('staff use the responsive bilingual interface and confirm changes in normal
   if (process.env.FRESHFLOW_SCREENSHOTS) await page.screenshot({ path: 'data/logs/mobile.png', animations: 'disabled' });
   assert.deepEqual(errors, []);
 });
+
+test('staff sign-in preserves a QR batch link and sign-out clears the browser session', async context => {
+  const url = await fixture(context);
+  const browser = await chromium.launch({
+    ...(process.env.FRESHFLOW_BROWSER_CHANNEL ? { channel: process.env.FRESHFLOW_BROWSER_CHANNEL } : {}),
+  });
+  context.after(() => browser.close());
+  const page = await browser.newPage();
+  const data = await (await fetch(`${url}/api/shop`)).json();
+  await page.route('**/api/config', route => route.fulfill({ json: {
+    local: false, supabase: url, publishableKey: 'test-publishable-key',
+  } }));
+  await page.route('**/auth/v1/token?grant_type=password', route => {
+    assert.deepEqual(route.request().postDataJSON(), { email: 'staff@example.invalid', password: 'test-password' });
+    return route.fulfill({ json: { access_token: 'test-token', expires_at: Date.now() / 1000 + 1800 } });
+  });
+  await page.route('**/api/shop', route => {
+    assert.equal(route.request().headers().authorization, 'Bearer test-token');
+    return route.fulfill({ json: data });
+  });
+  await page.route('**/auth/v1/logout', route => {
+    assert.equal(route.request().headers().authorization, 'Bearer test-token');
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto(`${url}/?batch=opening-apple`);
+  await page.getByRole('heading', { name: 'Staff sign in' }).waitFor();
+  await page.getByLabel('Email').fill('staff@example.invalid');
+  await page.getByLabel('Password').fill('test-password');
+  await page.getByRole('button', { name: 'Staff sign in' }).click();
+  await page.getByRole('dialog', { name: 'Batch details' }).getByText('Apple · Opening stock').waitFor();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('heading', { name: 'Staff sign in' }).waitFor();
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('freshflow-session')), null);
+});

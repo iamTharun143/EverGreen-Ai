@@ -13,6 +13,7 @@ let auth = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
 let lang = localStorage.getItem('freshflow-lang') === 'ta' ? 'ta' : 'en';
 let config, state, assessment, image, imageUrl, sample = false, pendingConfirmation, toastTimer;
 let inspectionVersion = 0;
+let batchLink = new URL(location.href).searchParams.get('batch');
 let receiptLanguage = localStorage.getItem('freshflow-receipt') === 'ta' ? 'ta' : 'en';
 const cart = new Map();
 const t = (key, language = lang) => translate(key, language);
@@ -324,13 +325,13 @@ function speech(field) {
   recognition.onstart = () => showToast('listening');
   recognition.onerror = () => showToast('speech_failed');
   recognition.onresult = event => {
-    const spoken = event.results[0][0].transcript.trim().toLowerCase();
+    const spoken = event.results[0][0].transcript.trim();
     if (field) { field.value = [field.value, spoken].filter(Boolean).join(' '); return; }
     const commands = {
       receive: ['receiving', 'receive', 'வரவு'], inventory: ['inventory', 'stock', 'இருப்பு'],
       checkout: ['checkout', 'விற்பனை'], review: ['review', 'மறுஆய்வு'], speak: ['read result', 'முடிவை வாசி'],
     };
-    const found = Object.entries(commands).find(([, words]) => words.some(word => spoken.includes(word)));
+    const found = Object.entries(commands).find(([, words]) => words.some(word => spoken.toLowerCase().includes(word)));
     if (!found) return showToast('speech_unknown');
     if (found[0] === 'speak') return playResult();
     location.hash = found[0];
@@ -524,6 +525,8 @@ $('#signout').addEventListener('click', async () => {
   try {
     if (auth) await fetch(`${config.supabase}/auth/v1/logout`, { method: 'POST',
       headers: { apikey: config.publishableKey, Authorization: `Bearer ${auth.access_token}` } });
+  } catch {
+    showToast('noShop');
   } finally {
     saveSession(null); state = null; cart.clear(); resetPhoto(); render();
   }
@@ -540,12 +543,13 @@ async function load(propagate = false) {
     showToast(error.message);
   }
   render();
+  if (batchLink && state) {
+    const id = batchLink;
+    batchLink = null;
+    location.hash = 'inventory';
+    if (batchFor(id)) batchDialog(id);
+    else showToast('record_missing');
+  }
 }
 
 await load();
-const batchLink = new URL(location.href).searchParams.get('batch');
-if (batchLink && state) {
-  location.hash = 'inventory';
-  if (batchFor(batchLink)) batchDialog(batchLink);
-  else showToast('record_missing');
-}

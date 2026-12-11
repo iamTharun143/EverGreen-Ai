@@ -20,8 +20,9 @@ const bucket = 'freshflow-inspections';
 const disk = env.FRESHFLOW_PHOTO_DIR ? pathToFileURL(resolve(env.FRESHFLOW_PHOTO_DIR) + sep) : new URL('./data/private/', import.meta.url);
 const mime = new Map([['image/jpeg', 'jpeg'], ['image/png', 'png'], ['image/webp', 'webp']]);
 const catalogModel = new Set('apple banana carrot cucumber guava mango orange papaya potato tomato'.split(' '));
-if (!local && (!supabase || !env.SUPABASE_PUBLISHABLE_KEY || !env.SUPABASE_STORAGE_KEY || !env.FRESHFLOW_MODEL_KEY || storage !== 'postgres')) {
-  throw new Error('Configure Supabase, the database and the model service before starting the retail API');
+if (!local && (!supabase || !env.SUPABASE_PUBLISHABLE_KEY || !env.SUPABASE_STORAGE_KEY || !env.FRESHFLOW_MODEL_KEY ||
+  !frontend || !env.FRONTEND_URL || storage !== 'postgres')) {
+  throw new Error('Configure Supabase, the database, the frontend URL and the model service before starting the retail API');
 }
 
 const app = express();
