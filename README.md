@@ -44,7 +44,9 @@ On an approved Linux CUDA host, use the virtual environment's `bin/python` with 
 
 Review validation evidence before running larger-input experiments or choosing a release. Use `ai/select_model.py` for validation comparison and `--lock <completed-run>` to freeze the checkpoint and decision threshold. Then run `ai/train.py --lock ai/checkpoints/release/model-lock.json` once for final evaluation. Add `--shop-manifest <path>` for genuine shop photos listed as JSON records with `path`, `produce`, and `condition`. Paths are relative to the external manifest. Keep that set out of training and threshold tuning.
 
-The six-run benchmark and held-out evaluation finished on WSL. The local release uses MobileNetV3 Large at a confidence threshold of 0.99. It achieved a held-out macro F1 of 0.9679 at full coverage. At the locked threshold, it assessed 87.7% of test images and labeled 20 of 3,530 rotten test images fresh. The release files and full results are in `ai/checkpoints/release`. Independent shop-photo evaluation is pending. The model assesses visible condition and staff make the batch decision.
+The six-run benchmark and held-out evaluation finished on WSL. The local release uses MobileNetV3 Large at a confidence threshold of 0.99. It achieved a held-out macro F1 of 0.9679 at full coverage. At the locked threshold, it assessed 87.7% of test images and labeled 20 of 3,530 rotten test images fresh. The model assesses visible condition and staff make the batch decision.
+
+The frozen release was also evaluated on 361 independent market photos from [AFruitDB](https://doi.org/10.17632/bz65dz2pbj.1), licensed CC BY 4.0. The seeded sample covers five produce types and uses the highest and lowest quality grades. Screening against Freshness44 excluded one potential near duplicate. External macro F1 was 0.9097. At the locked threshold, it assessed 77.0% of photos and labeled 3 of 162 rotten photos fresh. Only two rotten bananas were available in this source. The full held-out and AFruitDB results are in `ai/checkpoints/release/final-evaluation.json` and `ai/checkpoints/release/external-afruitdb.json`.
 
 ## Retrain with approved feedback
 

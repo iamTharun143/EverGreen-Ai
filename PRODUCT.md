@@ -31,20 +31,20 @@ Fruits and vegetables only. Staff confirm inventory changes. Sample inspection i
 
 ## Requirements and implementation status
 
-| Requirement | Status at audit |
+| Requirement | Verification status on 12 December 2026 |
 | --- | --- |
 | Confirmed opening stock | Saved in `inventory.json`. Apples 10 kg, tomatoes 20 kg, potatoes 7 kg, brinjal 5 kg, and oranges 9 kg. Nine additional produce items have no confirmed stock count. |
-| Data storage | Initial Node.js module supports a local SQLite database and has a PostgreSQL connection path. Live Supabase connectivity, Auth, private photo storage, and shop-access rules remain pending. |
-| Purchasing, batch receiving, and stock audit | Pending. Record suppliers, delivery quantity and unit cost, photos, accepted/held/rejected quantities, staff decisions, and stock movements. |
-| Reinspection and Review Today | Pending. Keep inspection history and surface aging, slow-moving, or held batches with the reason and staff actions. |
-| Checkout and stock corrections | Pending. Sell by weight or count, save a receipt and stock deduction in one transaction, support partial returns and corrections, and print receipts in the chosen language. |
-| Supplier claims, waste, and margin | Pending. Attach photo evidence, track credits and replacements, record write-off quantity and reasons, and report stock cost lost and gross margin. |
-| CNN and Python API | Pending. Use [Freshness44](https://www.kaggle.com/datasets/siavash93/freshness44) from the local `DataSet` directory. The paper reports 53,616 images across 22 produce types. Verify the completed archive, class inventory, and licensing. Compare a custom CNN baseline, ResNet, EfficientNet, and complementary models on one leakage-controlled split. Test on held-out shop photos, handle uncertain results, and serve predictions through FastAPI. Brinjal remains available for manual inspection. |
-| Tamil and English across the whole system | Pending. Translate all screens, labels, validation and error messages, reports, and receipts. Support product names and units in both languages. |
-| Voice-assisted AI | Pending. Support inspection commands, spoken results, replay, and note dictation in Tamil and English. Staff review transcriptions and confirm changes to retail records. |
-| Demo data and images | Two image assets exist. Sample-photo inspection and meaningful demo screen states remain pending. Only confirmed business data may populate inventory, sales, claims, and reports. Sample inspections must leave those records unchanged. |
-| Premium UI and working controls | Direction recorded in `DESIGN.md`. Responsive frontend, translations, accessibility checks, and end-to-end verification of each visible control remain pending. |
-| Frontend build and hosting | Tailwind CLI is installed as a development dependency. Plain HTML, CSS, and JavaScript frontend, build scripts, Git version control, GitHub Actions and GitHub Pages setup, and deployment of Express and FastAPI remain pending. Vite is excluded. |
-| Follow-up features | Pending. Purchase suggestions, batch QR labels, supplier scorecards, and staff feedback for reviewed model retraining. |
+| Data storage | SQLite is verified locally. The live Supabase migration, ledger, access restrictions and private photo bucket are verified. Production Express connectivity, staff sign-in and authenticated photo handling are pending. |
+| Purchasing, batch receiving, and stock audit | Local workflows support suppliers, delivery quantity and unit cost, photos, accepted/held/rejected quantities, staff decisions and stock movements. |
+| Reinspection and Review Today | Local workflows retain inspection history and surface aging, slow-moving and held batches with reasons and staff actions. |
+| Checkout and stock corrections | Local workflows sell by weight or count, save receipts and stock deductions together, support partial returns and corrections, and print receipts in the chosen language. |
+| Supplier claims, waste, and margin | Local workflows support photo evidence, credits and replacements, write-offs and their reasons, stock cost lost and gross margin. |
+| CNN and Python API | Six models were compared on a grouped split of [Freshness44](https://www.kaggle.com/datasets/siavash93/freshness44). The locked MobileNetV3 Large release completed held-out and independent market-photo evaluation. Trained predictions, low-confidence review and manual inspection for Brinjal were verified through the local app. See [measured results](README.md#dataset-and-training). |
+| Tamil and English across the whole system | The interface, product names, units, messages, reports and receipts support both languages. Automated browser checks cover Tamil mobile navigation and Tamil receipts. |
+| Voice-assisted AI | Inspection commands, spoken results, replay and editable note dictation are implemented. Automated tests exercise the speech callbacks. Live microphone recognition and Tamil playback are awaiting a device check. |
+| Demo data and images | Licensed demo photos and credits are live on GitHub Pages. Local tests verify that sample inspection leaves shop records unchanged. Only confirmed business data populates the ledger. |
+| Premium UI and working controls | The responsive interface follows `DESIGN.md`. Retail and browser suites pass, and an automated accessibility scan covered 18 English desktop and Tamil mobile screen views. |
+| Frontend build and hosting | The plain HTML, CSS and JavaScript frontend builds with Tailwind CLI and is live on GitHub Pages. Hosted Express and FastAPI and the frontend’s production API URL are pending. |
+| Follow-up features | Purchase suggestions, batch QR labels, supplier scorecards and independently approved feedback are available locally. The private feedback export feeds future training runs. |
 
 Batch-specific markdown approval tied to billing was removed from the agreed feature set.
