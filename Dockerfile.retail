@@ -1,0 +1,12 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY server.mjs retail.mjs store.mjs inventory.json ./
+COPY public ./public
+COPY scripts ./scripts
+RUN npm run build && npm prune --omit=dev
+ENV NODE_ENV=production
+EXPOSE 3000
+USER node
+CMD ["node", "server.mjs"]

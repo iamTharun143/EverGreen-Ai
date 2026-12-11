@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#132c23">
+  <title>FreshFlow AI</title>
+  <link rel="stylesheet" href="./tailwind.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a id="skip" class="skip" href="#main">Skip to content</a>
+  <aside class="rail">
+    <a class="brand" href="#overview"><span class="brand-icon" data-icon="leaf"></span><span>FreshFlow <i>AI</i></span></a>
+    <nav id="nav" aria-label="Workspace"></nav>
+    <div class="rail-foot"><span data-icon="sprout"></span><span id="rail-label"></span></div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="location"><button id="menu" type="button" aria-expanded="false" aria-controls="nav" data-icon="menu"></button><span id="location">Workspace</span></div>
+      <div class="toolbar">
+        <button id="voice" type="button" data-icon="mic"></button>
+        <button id="language" type="button">தமிழ்</button>
+        <button id="signout" type="button" hidden></button>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><p role="status">Loading FreshFlow AI…</p></main>
+  </div>
+  <p id="toast" class="toast" role="status" hidden></p>
+  <dialog id="dialog"></dialog>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "unit": "kg",
+  "openingStock": [
+    { "product": "Apple", "category": "Fruit", "quantity": 10 },
+    { "product": "Tomato", "category": "Vegetable", "quantity": 20 },
+    { "product": "Potato", "category": "Vegetable", "quantity": 7 },
+    { "product": "Brinjal", "category": "Vegetable", "quantity": 5 },
+    { "product": "Orange", "category": "Fruit", "quantity": 9 }
+  ],
+  "additionalProducts": [
+    { "product": "Banana", "category": "Fruit" },
+    { "product": "Mango", "category": "Fruit" },
+    { "product": "Guava", "category": "Fruit" },
+    { "product": "Papaya", "category": "Fruit" },
+    { "product": "Carrot", "category": "Vegetable" },
+    { "product": "Cucumber", "category": "Vegetable" },
+    { "product": "Okra", "category": "Vegetable" },
+    { "product": "Cabbage", "category": "Vegetable" },
+    { "product": "Onion", "category": "Vegetable" }
+  ]
+}

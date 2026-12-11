@@ -1,0 +1,11 @@
+.git
+node_modules
+DataSet
+shop-photos
+data
+dist
+ai/.venv
+ai/checkpoints
+**/__pycache__
+.env*
+public/assets/*.jpg
