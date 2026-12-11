@@ -61,7 +61,7 @@ The export requires approval by a different staff member and includes only photo
 
 ## Deploy
 
-The versioned Supabase migration provisions the staff ledger and private `freshflow-inspections` bucket. Hosted Express uses a server-side PostgreSQL connection and verifies Supabase Auth users. Set the authenticated user's server-managed `app_metadata.freshflow_staff` to `true` before granting access. Pass a server-only Storage key and keep runtime secrets out of the static frontend. See [.env.example](.env.example).
+The versioned Supabase migrations provision the staff ledger, private `freshflow-inspections` bucket, and `freshflow_render` database role. Give the database role a runtime password and enable login when deploying. Use the Supabase session pooler connection string with that role, omit TLS query options from the URL, and set `DATABASE_TLS_CA` to the Supabase CA certificate PEM. Set each staff user's server-managed `app_metadata.freshflow_staff` to `true`. Pass a server-only Storage key and keep runtime secrets out of the static frontend. See [.env.example](.env.example).
 
 Build Express with `Dockerfile.retail` and FastAPI with `ai/Dockerfile` from the repository root. Mount the winning model release at `/models`. Configure the same private model key on both services and set the FastAPI URL on Express. Set the allowed frontend origin and QR destination on Express to the published Pages URL.
 

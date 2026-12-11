@@ -15,7 +15,11 @@ const initial = {
 };
 
 const databaseUrl = process.env.DATABASE_URL;
-const pool = databaseUrl ? new pg.Pool({ connectionString: databaseUrl }) : null;
+const databaseCa = process.env.DATABASE_TLS_CA;
+const pool = databaseUrl ? new pg.Pool({
+  connectionString: databaseUrl,
+  ...(databaseCa && { ssl: { ca: databaseCa, rejectUnauthorized: true } }),
+}) : null;
 let local;
 if (pool) {
   const { rowCount } = await pool.query('SELECT 1 FROM freshflow_shop WHERE id = 1');
