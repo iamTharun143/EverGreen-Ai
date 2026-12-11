@@ -115,8 +115,9 @@ function layout() {
     `<a href="#${key}" ${page() === key ? 'aria-current="page"' : ''}>${icon(glyph)}${t(key)}</a>`).join('') : '';
   $('#location').textContent = state ? t(page()) : t('workspace');
   $('#rail-label').textContent = t('workspace');
-  $('#language').textContent = lang === 'ta' ? 'English' : 'தமிழ்';
-  $('#language').setAttribute('aria-label', t('language'));
+  const languageButton = $('#language');
+  languageButton.textContent = lang === 'ta' ? 'English' : 'தமிழ்';
+  languageButton.setAttribute('aria-label', `${languageButton.textContent} ${t('language')}`);
   $('#menu').setAttribute('aria-label', t('menu'));
   $('#voice').setAttribute('aria-label', t('voice'));
   $('#voice').title = t('voice');
@@ -138,7 +139,7 @@ function overview() {
     ${panel('stock', table(['product', 'available', 'held', 'batch'], active.map(batch => [
       product(batch.product), weight(batch.quantity, batch.unit), weight(batch.held, batch.unit),
       button('details', 'batch', batch.id, 'text-button'),
-    ])))}`;
+    ])))}<p class="sub"><a href="./assets/demo/credits.txt">${t('demoPhotoCredits')}</a></p>`;
 }
 
 function receive() {

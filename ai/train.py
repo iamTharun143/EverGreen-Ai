@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import ConcatDataset, DataLoader, Dataset
 
 from model import BACKBONES, CONDITIONS, MEAN, STD, ConditionModel, load_image, preprocessing
 from prepare import publish
@@ -35,6 +35,31 @@ class ProduceImages(Dataset):
                 path = BytesIO(zipped.read(f"Freshness44/{row['path']}"))
         return (self.transform(load_image(path)), self.produce[row["produce"]],
                 CONDITIONS.index(row["condition"]))
+
+
+def reviewed_training_data(file, manifest, names, size):
+    root = file.resolve().parent
+    base_hashes = {row["sha256"] for row in manifest}
+    reviewed = {}
+    for row in json.loads(file.read_text(encoding="utf-8")):
+        if row["produce"] not in names:
+            continue
+        path = (root / row["path"]).resolve()
+        if not path.is_relative_to(root) or row["condition"] not in CONDITIONS:
+            raise ValueError("Invalid reviewed feedback photo or condition")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != row["sha256"] or digest in base_hashes:
+            raise ValueError("Reviewed feedback has changed or duplicates a dataset image")
+        photo = {"path": path.relative_to(root).as_posix(), "produce": row["produce"],
+                 "condition": row["condition"], "sha256": digest}
+        previous = reviewed.setdefault(digest, photo)
+        if (previous["produce"], previous["condition"]) != (photo["produce"], photo["condition"]):
+            raise ValueError("Reviewed feedback has conflicting labels for one photo")
+    if not reviewed:
+        raise ValueError("No approved feedback photos match the supported produce types")
+    rows = list(reviewed.values())
+    snapshot = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+    return ProduceImages(root, rows, names, size, True), snapshot
 
 
 def save(path, data):
@@ -119,13 +144,19 @@ def train(args, manifest, names, manifest_id):
               "produce": names, "manifest_sha256": manifest_id, "batch": args.batch, "epochs": args.epochs,
               "seed": args.seed, "patience": args.patience, "mean": MEAN, "std": STD,
               "auxiliary_weight": 0.30, "cpu_threads": args.cpu_threads, "learning_rate": 0.001 if args.architecture == "cnn" else 0.0003}
+    train_rows = [row for row in manifest if row["split"] == "train"]
+    valid_rows = [row for row in manifest if row["split"] == "validation"]
+    train_data = ProduceImages(args.images, train_rows, names, args.size, True)
+    if args.reviewed_feedback:
+        reviewed, snapshot = reviewed_training_data(args.reviewed_feedback, manifest, names, args.size)
+        config["reviewed_feedback_sha256"] = snapshot
+        config["reviewed_feedback_count"] = len(reviewed)
+        config["reviewed_feedback_hashes"] = sorted(row["sha256"] for row in reviewed.rows)
+        train_data = ConcatDataset([train_data, reviewed])
     device = torch.device("cuda")
     resume = torch.load(latest, map_location="cpu", weights_only=True) if latest.exists() else None
     if resume and resume["config"] != config:
         raise ValueError("Existing run configuration differs. Use a separate --runs directory.")
-    train_rows = [row for row in manifest if row["split"] == "train"]
-    valid_rows = [row for row in manifest if row["split"] == "validation"]
-    train_data = ProduceImages(args.images, train_rows, names, args.size, True)
     valid_data = ProduceImages(args.images, valid_rows, names, args.size)
     order = torch.Generator().manual_seed(args.seed)
     options = {"batch_size": args.batch, "num_workers": args.workers, "pin_memory": True}
@@ -217,9 +248,9 @@ def evaluate(args, manifest, names, manifest_id):
         shop = json.loads(args.shop_manifest.read_text(encoding="utf-8"))
         if not shop:
             raise ValueError("Shop photo manifest is empty")
-        known_hashes = {row["sha256"] for row in manifest}
+        known_hashes = {row["sha256"] for row in manifest} | set(config.get("reviewed_feedback_hashes", []))
         if any(hashlib.sha256((args.shop_manifest.parent / row["path"]).read_bytes()).hexdigest() in known_hashes for row in shop):
-            raise ValueError("Shop photo manifest contains a dataset image")
+            raise ValueError("Shop photo manifest contains an image already in the dataset or reviewed training feedback")
         sources["shop_photos"] = (args.shop_manifest.parent, shop)
     for name, (root, rows) in sources.items():
         loader = DataLoader(ProduceImages(root, rows, names, config["size"]), batch_size=args.batch)
@@ -247,7 +278,10 @@ def main():
     parser.add_argument("--runs", type=Path, default=Path("ai/checkpoints"))
     parser.add_argument("--lock", type=Path)
     parser.add_argument("--shop-manifest", type=Path)
+    parser.add_argument("--reviewed-feedback", type=Path, help="Exported approved shop feedback for training only")
     args = parser.parse_args()
+    if args.lock and args.reviewed_feedback:
+        parser.error("--reviewed-feedback applies to training only")
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)

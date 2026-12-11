@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chromium } from 'playwright';
+import { SAMPLE_PHOTO } from '../public/config.js';
 import { fixture, png } from './fixture.mjs';
 
 test('staff use the responsive bilingual interface and confirm changes in normal browser flows', async context => {
@@ -44,9 +45,18 @@ test('staff use the responsive bilingual interface and confirm changes in normal
   await page.evaluate(() => { window.dictated = 'receiving'; });
   await page.getByRole('button', { name: 'Voice command' }).click();
   await page.getByRole('heading', { name: 'Receiving', exact: true }).waitFor();
-  if (await button('Try sample tomato').count() && (await fetch(`${url}/assets/tomato.jpg`)).ok) {
+  if (await button('Try sample tomato').count() && (await fetch(new URL(SAMPLE_PHOTO, url))).ok) {
+    const sampleResponse = page.waitForResponse(response => response.url().endsWith('/api/assess/tomato'));
     await button('Try sample tomato').click();
-    await page.getByText(/model is unavailable/i).waitFor();
+    const assessment = await (await sampleResponse).json();
+    if (process.env.FRESHFLOW_TEST_FASTAPI) {
+      assert.ok(assessment.model, 'FastAPI must use a loaded model');
+      assert.ok(['assessed', 'retake_or_manual_review'].includes(assessment.status));
+      assert.equal(assessment.staff_confirmation_required, true);
+      await page.locator('#inspection-preview .assessment').waitFor();
+    } else {
+      await page.getByText(/model is unavailable/i).waitFor();
+    }
     await button('Read result aloud').click();
     assert.equal((await page.evaluate(() => window.spoken))[0][1], 'en-IN');
     await button('Clear').click();

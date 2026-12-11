@@ -21,7 +21,7 @@ py -3.14 -m venv ai/.venv
 & ai/.venv/Scripts/python.exe -m uvicorn service:app --app-dir ai --host 127.0.0.1 --port 8000
 ```
 
-When a model release is unavailable, the service returns manual review. Brinjal and other unsupported types always use manual inspection. Sample evaluations make no changes to the ledger. Local example photography can be placed at `public/assets/market.jpg` and `public/assets/tomato.jpg`. These image files, private uploads, logs, and model checkpoints are ignored by Git.
+When a model release is unavailable, the service returns manual review. Brinjal and other unsupported types always use manual inspection. Sample evaluations make no changes to the ledger. The frontend includes [licensed demo photos](public/assets/demo/credits.txt). Private uploads, logs, and model checkpoints are ignored by Git.
 
 ## Dataset and training
 
@@ -44,7 +44,18 @@ On an approved Linux CUDA host, use the virtual environment's `bin/python` with 
 
 Review validation evidence before running larger-input experiments or choosing a release. Use `ai/select_model.py` for validation comparison and `--lock <completed-run>` to freeze the checkpoint and decision threshold. Then run `ai/train.py --lock ai/checkpoints/release/model-lock.json` once for final evaluation. Add `--shop-manifest <path>` for genuine shop photos listed as JSON records with `path`, `produce`, and `condition`. Paths are relative to the external manifest. Keep that set out of training and threshold tuning.
 
-The model assesses visible condition. Staff make the batch decision. Windows Code Integrity currently blocks the installed CUDA PyTorch DLL on this PC, so there are no measured model results or release checkpoint yet.
+The six-run benchmark and held-out evaluation finished on WSL. The local release uses MobileNetV3 Large at a confidence threshold of 0.99. It achieved a held-out macro F1 of 0.9679 at full coverage. At the locked threshold, it assessed 87.7% of test images and labeled 20 of 3,530 rotten test images fresh. The release files and full results are in `ai/checkpoints/release`. Independent shop-photo evaluation is pending. The model assesses visible condition and staff make the batch decision.
+
+## Retrain with approved feedback
+
+Export a private snapshot using a staff session. Set `FRESHFLOW_STAFF_TOKEN` through your shell or secret manager when using an HTTPS API. For the local SQLite API, use its loopback URL without a token.
+
+```sh
+node scripts/export-reviewed-feedback.mjs http://127.0.0.1:3000 data/reviewed-feedback/round-1
+python ai/train.py --architecture mobilenet_v3_large --reviewed-feedback data/reviewed-feedback/round-1/manifest.json --runs ai/checkpoints/reviewed-round-1
+```
+
+The export requires approval by a different staff member and includes only photos with a fresh or rotten label. The trainer adds feedback on supported produce to the training split and rejects exact duplicates of Freshness44 images. Keep images from independent shop test deliveries out of the export. Review the validation report before locking a new release.
 
 ## Deploy
 

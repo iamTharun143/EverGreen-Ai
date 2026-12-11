@@ -16,7 +16,9 @@ await cp('public', 'dist', { recursive: true, filter: path => !path.endsWith('in
 async function asset(envKey, filename) {
   const url = process.env[envKey];
   if (url) return new URL(url).href;
-  try { await access(`public/assets/${filename}`); return `./assets/${filename}`; } catch { return ''; }
+  const bundled = `assets/demo/${filename}`;
+  await access(`public/${bundled}`);
+  return `./${bundled}`;
 }
 
 const api = process.env.FRESHFLOW_API_URL ? new URL(process.env.FRESHFLOW_API_URL).href.replace(/\/$/, '') : '';

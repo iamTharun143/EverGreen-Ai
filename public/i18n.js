@@ -17,6 +17,7 @@ const copy = {
   inspectTitle: ['Visible condition assessment', 'பார்வை நிலை மதிப்பீடு'], inspectHint: ['Choose the produce and use a clear, well-lit photo. Staff decide what to accept.', 'காய்கனியைத் தேர்ந்து நல்ல வெளிச்சத்தில் எடுத்த தெளிவான படத்தைப் பயன்படுத்துங்கள். ஏற்க வேண்டியதைப் பணியாளர் முடிவு செய்வார்.'],
   assess: ['Assess photo', 'படத்தை மதிப்பிடு'], sample: ['Try sample tomato', 'மாதிரி தக்காளியைச் சோதி'],
   sampleHint: ['The sample photo stays separate from shop records.', 'மாதிரிப் படம் கடைப் பதிவுகளிலிருந்து தனியாக இருக்கும்.'],
+  demoPhotoCredits: ['Demo photo credits', 'மாதிரிப் பட உரிமைகள்'],
   manual: ['Manual inspection required', 'நேரடி ஆய்வு தேவை'], unsupported_produce: ['This produce type uses manual inspection.', 'இந்தக் காய்கனிக்கு நேரடி ஆய்வு தேவை.'],
   model_unavailable: ['The model is unavailable. Inspect the produce manually.', 'மாதிரி கிடைக்கவில்லை. காய்கனியை நேரடியாக ஆய்வு செய்யுங்கள்.'],
   low_confidence: ['Retake the photo or inspect manually.', 'மீண்டும் படம் எடுக்கவும் அல்லது நேரடியாக ஆய்வு செய்யவும்.'],
