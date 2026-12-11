@@ -31,12 +31,16 @@ Use [Freshness44 on Kaggle](https://www.kaggle.com/datasets/siavash93/freshness4
 py -3.14 -m zipfile -t DataSet/archive.zip
 & ai/.venv/Scripts/python.exe -m pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu130
 & ai/.venv/Scripts/python.exe -c "import torch; print(torch.cuda.get_device_name())"
-powershell -ExecutionPolicy Bypass -File ai/benchmark.ps1
+& ai/.venv/Scripts/python.exe ai/benchmark.py
 ```
 
 The audit records archive membership, CRC checks, readable images, class counts, SHA-256 byte and pixel duplicates, near duplicates, and inferred capture groups. A near pair has a Hamming distance of at most four between 64-bit difference hashes and six between 64-bit average hashes, excluding identical decoded pixels. Grouping also uses identifiable augmentation filenames and timestamp bursts up to 15 seconds apart. These are heuristics and cannot establish item identity from arbitrary filenames. Connected groups with conflicting exact pixels are excluded. The reproducible split targets 70% train, 15% validation, and 15% test, weighted to preserve class counts where group sizes allow. See `data/dataset/audit.json`, `class-map.json`, and `manifest.json`. Training augmentation is applied after splitting.
 
+The [measured audit](ai/freshness44-audit.json) records the leakage-checked manifest hash and per-class split coverage. Ten source labels have no validation examples and ten have no test examples under the grouped split. Validation macro F1 and final test measurements will describe the represented subset. Additional independent photos are needed to measure the missing labels.
+
 The first round uses 224-pixel inputs, RTX 4060 CUDA AMP, batch size 24, a common three-epoch budget, and early stopping after two consecutive epochs without validation macro F1 improvement. Completed epochs are resumable. The baseline CNN and four pretrained backbones use the same label split and staff-selected produce input. The best single-head backbone is also trained with a produce classification head. Scorecards are saved per run, with comparison across runs by validation macro F1, rotten predictions labeled fresh, and batch-one CPU latency. Abstention chooses the fewest rotten-as-fresh predictions at or above 80% validation coverage and breaks ties by coverage.
+
+On an approved Linux CUDA host, use the virtual environment's `bin/python` with the same benchmark command and dataset paths. Use the official PyTorch wheel index that matches the installed driver. The benchmark also writes to `data/logs/pipeline.log`.
 
 Review validation evidence before running larger-input experiments or choosing a release. Use `ai/select_model.py` for validation comparison and `--lock <completed-run>` to freeze the checkpoint and decision threshold. Then run `ai/train.py --lock ai/checkpoints/release/model-lock.json` once for final evaluation. Add `--shop-manifest <path>` for genuine shop photos listed as JSON records with `path`, `produce`, and `condition`. Paths are relative to the external manifest. Keep that set out of training and threshold tuning.
 

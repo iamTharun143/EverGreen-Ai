@@ -52,9 +52,11 @@ def report(y, prediction, products, names):
         recall = np.divide(correct, support, out=np.zeros(2), where=support > 0)
         f1 = np.divide(2 * precision * recall, precision + recall, out=np.zeros(2), where=precision + recall > 0)
         return {"accuracy": float(np.mean(actual == predicted)) if len(actual) else None,
-                "macro_f1": float(f1.mean()), "rotten_recall": float(recall[1]),
+                "macro_f1": float(f1.mean()) if all(support) else None,
+                "rotten_recall": float(recall[1]) if support[1] else None,
                 "rotten_as_fresh": int(matrix[1, 0]), "confusion_matrix": matrix.tolist(),
-                "classes": {name: {"precision": float(precision[i]), "recall": float(recall[i]),
+                "classes": {name: {"precision": float(precision[i]) if matrix[:, i].sum() else None,
+                                   "recall": float(recall[i]) if support[i] else None,
                                    "support": int(support[i])} for i, name in enumerate(CONDITIONS)}}
 
     metrics = summary(y, prediction)

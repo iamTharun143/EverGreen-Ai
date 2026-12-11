@@ -42,6 +42,15 @@ def label(folder):
             "condition": condition}
 
 
+def extracted_error(root, rel):
+    try:
+        with Image.open(root / rel) as image:
+            image.load()
+    except (OSError, ValueError, Image.DecompressionBombError) as error:
+        return {"path": rel, "error": str(error)}
+    return None
+
+
 def inspect(entry):
     rel, path, member, archive = entry
     result = {"path": rel, "label": Path(rel).parts[0]}
@@ -267,6 +276,7 @@ def main():
         "archive_bytes": archive.stat().st_size, "archive_image_entries": len(members),
         "extracted_image_count": len(records), "extracted_entries_match_zip_crc_and_size": not mismatched,
         "extracted_archive_mismatch": mismatched,
+        "extracted_unreadable": [error for path in mismatched if (error := extracted_error(root, path))],
         "readable_images": len(rows), "unreadable_images": len(unreadable), "unreadable": unreadable,
         "produce_types": len({value["produce"] for value in labels.values()}),
         "archive_class_counts": dict(Counter(r["label"] for r in records)),

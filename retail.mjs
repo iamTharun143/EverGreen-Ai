@@ -105,6 +105,7 @@ const actions = {
     assert(!release || decision === 'fresh', 'release_requires_fresh');
     batch.held = rounded(batch.held + hold - release);
     batch.quantity = rounded(batch.quantity + release - hold);
+    batch.decision = decision;
     const inspection = { ...entry, batch: batch.id, condition: decision, release, hold,
       photo: input.photo || null, note: words(input.note, true) };
     state.inspections.unshift(inspection);

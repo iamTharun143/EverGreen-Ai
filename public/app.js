@@ -74,7 +74,7 @@ async function getToken() {
 }
 
 async function request(path, options = {}, binary = false) {
-  const token = await getToken();
+  const token = path === '/api/config' ? null : await getToken();
   const response = await fetch(`${API}${path}`, { ...options, headers: {
     ...options.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}),
   } });
