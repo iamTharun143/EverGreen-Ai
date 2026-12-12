@@ -67,6 +67,8 @@ Build Express with `Dockerfile.retail` from the repository root. Render builds F
 
 The Pages workflow builds `dist` with Tailwind CLI and publishes it through GitHub Actions. Set the GitHub repository variable `FRESHFLOW_API_URL` to the HTTPS Express URL. Optional repository variables `FRESHFLOW_MARKET_PHOTO_URL` and `FRESHFLOW_SAMPLE_PHOTO_URL` can point to separately hosted images. The sample host must permit cross-origin reads from the frontend.
 
+In Supabase Authentication URL Configuration, set the Site URL and add the exact published frontend URL to Redirect URLs. Keep the Reset Password email template linked to `{{ .ConfirmationURL }}` so the reset returns the authorization code to FreshFlow. Staff request a reset from the sign-in page and open the email in the same browser that requested it.
+
 ## Verify
 
 ```powershell

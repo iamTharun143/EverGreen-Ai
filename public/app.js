@@ -10,8 +10,10 @@ const main = $('#main');
 const modal = $('#dialog');
 const sessionKey = 'freshflow-session';
 const setupKey = 'freshflow-password-setup';
+const recoveryKey = 'freshflow-password-recovery';
 let auth = JSON.parse(sessionStorage.getItem(sessionKey) || 'null');
 let setupToken = new URLSearchParams(location.hash.slice(1)).get('setup');
+let recoveryCode = new URLSearchParams(location.search).get('code');
 let lang = localStorage.getItem('freshflow-lang') === 'ta' ? 'ta' : 'en';
 let config, state, assessment, image, imageUrl, sample = false, pendingConfirmation, toastTimer;
 let inspectionVersion = 0;
@@ -121,6 +123,46 @@ async function acceptInvitation(token) {
   if (!response.ok) throw new Error('invite_expired');
   saveSession(await response.json());
   sessionStorage.setItem(setupKey, '1');
+}
+
+async function sendPasswordReset(_, control) {
+  const email = control.closest('form').elements.email;
+  if (!email.reportValidity()) return;
+  control.disabled = true;
+  try {
+    const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    const challenge = btoa(String.fromCharCode(...hash)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+    const redirect = new URL(location.pathname, location.origin);
+    const endpoint = new URL(`${config.supabase}/auth/v1/recover`);
+    endpoint.searchParams.set('redirect_to', redirect.href);
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { apikey: config.publishableKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.value.trim(), code_challenge: challenge, code_challenge_method: 's256' }),
+    });
+    if (!response.ok) throw new Error('reset_send_failed');
+    localStorage.setItem(recoveryKey, JSON.stringify({ verifier, expires: Date.now() + 3_600_000 }));
+    showToast('reset_sent');
+  } finally {
+    control.disabled = false;
+  }
+}
+
+async function acceptRecovery(code) {
+  try {
+    const recovery = JSON.parse(localStorage.getItem(recoveryKey) || 'null');
+    if (!recovery?.verifier || recovery.expires <= Date.now()) {
+      localStorage.removeItem(recoveryKey);
+      throw new Error('reset_link_invalid');
+    }
+    await authenticate('pkce', { auth_code: code, code_verifier: recovery.verifier });
+    localStorage.removeItem(recoveryKey);
+    sessionStorage.setItem(setupKey, '1');
+    state = null;
+  } catch {
+    throw new Error('reset_link_invalid');
+  }
 }
 
 function layout() {
@@ -251,7 +293,8 @@ function render() {
   if (!config || !state) {
     main.innerHTML = config && !config.local && !auth ? `<section class="panel sign-in"><h1>${t('signIn')}</h1>${form('signIn',
       input('email', 'email', 'type="email" autocomplete="username" required') +
-      input('password', 'password', 'type="password" autocomplete="current-password" required'), 'signIn')}</section>` :
+      input('password', 'password', 'type="password" autocomplete="current-password" required') +
+      button('forgotPassword', 'sendPasswordReset', '', 'text-button'), 'signIn')}</section>` :
       `<section class="panel"><p>${t(API || !location.hostname.endsWith('github.io') ? 'noShop' : 'config')}</p>${button('retry', 'retry')}</section>`;
     return;
   }
@@ -389,6 +432,7 @@ modal.addEventListener('close', () => {
 
 const controls = {
   batch: batchDialog, receipt, saleReturn, retry: load,
+  sendPasswordReset,
   close: () => modal.close(), print: () => window.print(), speak: playResult,
   dictation: (id, control) => speech(control.form?.elements.note || control.closest('form')?.elements.note),
   remove: id => { cart.delete(id); render(); },
@@ -577,6 +621,14 @@ async function load(propagate = false) {
       history.replaceState(history.state, '', location.pathname + location.search);
       await acceptInvitation(token);
       state = null;
+    }
+    if (!config.local && recoveryCode) {
+      const code = recoveryCode;
+      recoveryCode = null;
+      const clean = new URL(location.href);
+      clean.searchParams.delete('code');
+      history.replaceState(history.state, '', clean);
+      await acceptRecovery(code);
     }
     if (config.local || (auth && !sessionStorage.getItem(setupKey))) state = await request('/api/shop');
   } catch (error) {

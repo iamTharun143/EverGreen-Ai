@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { SAMPLE_PHOTO } from '../public/config.js';
@@ -193,4 +194,100 @@ test('staff sign-in preserves a QR batch link and sign-out clears the browser se
   await page.getByRole('button', { name: 'Sign out' }).click();
   await page.getByRole('heading', { name: 'Staff sign in' }).waitFor();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('freshflow-session')), null);
+});
+
+test('a staff invite opens password setup before loading the shop', async context => {
+  const url = await fixture(context);
+  const browser = await chromium.launch({
+    ...(process.env.FRESHFLOW_BROWSER_CHANNEL ? { channel: process.env.FRESHFLOW_BROWSER_CHANNEL } : {}),
+  });
+  context.after(() => browser.close());
+  const page = await browser.newPage();
+  const shop = await (await fetch(`${url}/api/shop`)).json();
+  let shopRequests = 0;
+  await page.route('**/api/config', route => route.fulfill({ json: {
+    local: false, supabase: url, publishableKey: 'test-publishable-key',
+  } }));
+  await page.route('**/auth/v1/verify', route => {
+    assert.deepEqual(route.request().postDataJSON(), { type: 'invite', token_hash: 'test-invite' });
+    return route.fulfill({ json: { access_token: 'invited-staff', expires_at: Date.now() / 1000 + 1800 } });
+  });
+  await page.route('**/auth/v1/user', route => {
+    assert.equal(route.request().method(), 'PUT');
+    assert.equal(route.request().headers().authorization, 'Bearer invited-staff');
+    assert.deepEqual(route.request().postDataJSON(), { password: 'long-test-password' });
+    return route.fulfill({ json: {} });
+  });
+  await page.route('**/api/shop', route => {
+    shopRequests++;
+    assert.equal(route.request().headers().authorization, 'Bearer invited-staff');
+    return route.fulfill({ json: shop });
+  });
+
+  await page.goto(`${url}/#setup=test-invite`);
+  await page.getByRole('heading', { name: 'Set your staff password' }).waitFor();
+  assert.equal(new URL(page.url()).hash, '');
+  assert.equal(shopRequests, 0);
+  await page.getByLabel('Password').fill('long-test-password');
+  await page.getByRole('button', { name: 'Set your staff password' }).click();
+  await page.getByRole('heading', { name: 'Your produce, in view.' }).waitFor();
+  assert.equal(shopRequests, 1);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('freshflow-password-setup')), null);
+});
+
+test('staff password reset binds the email link to the browser that requested it', async context => {
+  const url = await fixture(context);
+  const browser = await chromium.launch({
+    ...(process.env.FRESHFLOW_BROWSER_CHANNEL ? { channel: process.env.FRESHFLOW_BROWSER_CHANNEL } : {}),
+  });
+  context.after(() => browser.close());
+  const session = await browser.newContext();
+  const page = await session.newPage();
+  const shop = await (await fetch(`${url}/api/shop`)).json();
+  let requestedChallenge, passwordUpdated = false;
+  await session.route('**/api/config', route => route.fulfill({ json: {
+    local: false, supabase: url, publishableKey: 'test-publishable-key',
+  } }));
+  await session.route('**/auth/v1/recover?*', route => {
+    const redirect = new URL(route.request().url()).searchParams.get('redirect_to');
+    assert.equal(redirect, `${url}/`);
+    const body = route.request().postDataJSON();
+    assert.equal(body.email, 'staff@example.invalid');
+    assert.equal(body.code_challenge_method, 's256');
+    requestedChallenge = body.code_challenge;
+    return route.fulfill({ json: {} });
+  });
+  await session.route('**/auth/v1/token?grant_type=pkce', route => {
+    const { auth_code, code_verifier } = route.request().postDataJSON();
+    assert.equal(auth_code, 'test-recovery-code');
+    assert.equal(createHash('sha256').update(code_verifier).digest('base64url'), requestedChallenge);
+    return route.fulfill({ json: { access_token: 'recovering-staff', expires_at: Date.now() / 1000 + 1800 } });
+  });
+  await session.route('**/auth/v1/user', route => {
+    assert.equal(route.request().method(), 'PUT');
+    assert.equal(route.request().headers().authorization, 'Bearer recovering-staff');
+    assert.deepEqual(route.request().postDataJSON(), { password: 'replacement-test-password' });
+    passwordUpdated = true;
+    return route.fulfill({ json: {} });
+  });
+  await session.route('**/api/shop', route => {
+    assert.equal(passwordUpdated, true);
+    return route.fulfill({ json: shop });
+  });
+
+  await page.goto(`${url}/?code=without-browser-verifier`);
+  await page.getByText('Request a new reset link and open it in the same browser.').waitFor();
+  assert.equal(new URL(page.url()).search, '');
+  await page.getByLabel('Email').fill('staff@example.invalid');
+  await page.getByRole('button', { name: 'Reset password' }).click();
+  await page.getByText(/check your inbox/i).waitFor();
+
+  const callback = await session.newPage();
+  await callback.goto(`${url}/?code=test-recovery-code`);
+  await callback.getByRole('heading', { name: 'Set your staff password' }).waitFor();
+  assert.equal(new URL(callback.url()).search, '');
+  assert.equal(await callback.evaluate(() => localStorage.getItem('freshflow-password-recovery')), null);
+  await callback.getByLabel('Password').fill('replacement-test-password');
+  await callback.getByRole('button', { name: 'Set your staff password' }).click();
+  await callback.getByRole('heading', { name: 'Your produce, in view.' }).waitFor();
 });
